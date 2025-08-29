@@ -1,0 +1,13 @@
+{
+  "name": "beziershow",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "description": "Bézier 曲线演示的截图与文档生成",
+  "scripts": {
+    "screenshots": "node scripts/screenshot.js"
+  },
+  "devDependencies": {
+    "puppeteer": "^24.17.1"
+  }
+}

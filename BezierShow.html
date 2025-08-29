@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Bézier 曲线几何构造演示 - 一次到五次贝塞尔曲线可视化</title>
+<style>
+  /* 基础样式 */
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    margin: 24px;
+    background-color: #fafafa;
+    line-height: 1.6;
+  }
+  
+  /* 标题和描述文字样式 */
+  .main-title {
+    font-size: 28px;
+    font-weight: 700;
+    color: #2c3e50;
+    text-align: center;
+    margin-bottom: 16px;
+    letter-spacing: 1px;
+  }
+  
+  .description {
+    font-size: 16px;
+    color: #555;
+    text-align: center;
+    margin-bottom: 24px;
+    max-width: 1000px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  
+  /* 控制器样式 */
+  .controls {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    margin-bottom: 24px;
+    text-align: center;
+  }
+  
+  .controls label {
+    font-size: 16px;
+    font-weight: 600;
+    color: #34495e;
+    margin-right: 12px;
+  }
+  
+  /* SVG 标签样式 */
+  .lbl {
+    font-size: 12px;
+    fill: #2c3e50;
+    user-select: none;
+    font-weight: 500;
+  }
+
+  /* 全局设定：禁止所有 path 默认填充，避免形成闭合区域填充 */
+  path { fill: none; }
+  
+  /* 控制点样式 */
+  .ctrl {
+    fill: none;
+    stroke: #e67e22;
+    stroke-width: 3;
+    cursor: pointer;
+  }
+  
+  .ctrl:hover {
+    stroke: #d35400;
+    stroke-width: 4;
+  }
+  
+  /* 第一层插值点样式 - 圆形 */
+  .interp-level-1 {
+    fill: #3498db;
+    stroke: #3498db;
+    stroke-width: 3;
+    filter: drop-shadow(0 1px 3px rgba(52,152,219,0.4));
+  }
+
+  /* 兼容旧的一阶插值点类，确保不出现填充颜色并统一样式 */
+  .interp {
+    fill: #3498db;
+    stroke: #3498db;
+    stroke-width: 3;
+  }
+  
+  .interp-level-1.inactive {
+    fill: #bdc3c7;
+    stroke: #bdc3c7;
+    stroke-width: 2;
+    opacity: 0.5;
+  }
+  
+  /* 第二层插值点样式 - 方形 */
+  .interp-level-2 {
+    fill: #9b59b6;
+    stroke: #9b59b6;
+    stroke-width: 3;
+    filter: drop-shadow(0 1px 3px rgba(155,89,182,0.4));
+  }
+  
+  .interp-level-2.inactive {
+    fill: #d5bdd1;
+    stroke: #d5bdd1;
+    stroke-width: 2;
+    opacity: 0.5;
+  }
+  
+  /* 第三层插值点样式 - 三角形 */
+  .interp-level-3 {
+    fill: #f39c12;
+    stroke: #f39c12;
+    stroke-width: 3;
+    filter: drop-shadow(0 1px 3px rgba(243,156,18,0.4));
+  }
+  
+  .interp-level-3.inactive {
+    fill: #f8c471;
+    stroke: #f8c471;
+    stroke-width: 2;
+    opacity: 0.5;
+  }
+  
+  /* 第四层插值点样式 - 菱形 */
+  .interp-level-4 {
+    fill: #e67e22;
+    stroke: #e67e22;
+    stroke-width: 3;
+    filter: drop-shadow(0 1px 3px rgba(230,126,34,0.4));
+  }
+  
+  .interp-level-4.inactive {
+    fill: #f0b27a;
+    stroke: #f0b27a;
+    stroke-width: 2;
+    opacity: 0.5;
+  }
+
+  /* 第五层插值点样式 - 五边形 */
+  .interp-level-5 {
+    fill: #1abc9c;
+    stroke: #1abc9c;
+    stroke-width: 3;
+    filter: drop-shadow(0 1px 3px rgba(26,188,156,0.4));
+  }
+  
+  .interp-level-5.inactive {
+    fill: #a3e4d7;
+    stroke: #a3e4d7;
+    stroke-width: 2;
+    opacity: 0.5;
+  }
+  
+  /* 最终点样式 - 五角星 */
+  .final {
+    fill: none;
+    stroke: #e74c3c;
+    stroke-width: 3;
+    filter: drop-shadow(0 2px 6px rgba(231,76,60,0.5));
+  }
+  
+  .final.inactive {
+    fill: none;
+    stroke: #f1948a;
+    stroke-width: 2;
+    opacity: 0.5;
+  }
+  
+  /* 第一层引导线样式 */
+  .guide-level-1 {
+    stroke: #3498db;
+    stroke-dasharray: 8 4;
+    fill: none;
+    opacity: 0.8;
+    stroke-width: 2;
+  }
+  
+  .guide-level-1.inactive {
+    stroke: #bdc3c7;
+    opacity: 0.4;
+  }
+  
+  /* 第二层引导线样式 */
+  .guide-level-2 {
+    stroke: #9b59b6;
+    stroke-dasharray: 6 6;
+    fill: none;
+    opacity: 0.8;
+    stroke-width: 2;
+  }
+  
+  .guide-level-2.inactive {
+    stroke: #d5bdd1;
+    opacity: 0.4;
+  }
+  
+  /* 第三层引导线样式 */
+  .guide-level-3 {
+    stroke: #f39c12;
+    stroke-dasharray: 4 8;
+    fill: none;
+    opacity: 0.8;
+    stroke-width: 2;
+  }
+  
+  .guide-level-3.inactive {
+    stroke: #f8c471;
+    opacity: 0.4;
+  }
+  
+  /* 第四层引导线样式 */
+  .guide-level-4 {
+    stroke: #e67e22;
+    stroke-dasharray: 10 2;
+    fill: none;
+    opacity: 0.8;
+    stroke-width: 2;
+  }
+  
+  .guide-level-4.inactive {
+    stroke: #f0b27a;
+    opacity: 0.4;
+  }
+
+  /* 第五层引导线样式 */
+  .guide-level-5 {
+    stroke: #1abc9c;
+    stroke-dasharray: 12 3;
+    fill: none;
+    opacity: 0.8;
+    stroke-width: 2;
+  }
+  
+  .guide-level-5.inactive {
+    stroke: #a3e4d7;
+    opacity: 0.4;
+  }
+  
+  /* 默认引导线样式 */
+  .guide {
+    stroke: #95a5a6;
+    stroke-dasharray: 6 6;
+    fill: none;
+    opacity: 0.6;
+    stroke-width: 1;
+  }
+  
+  .guide.inactive {
+    stroke: #d5d8dc;
+    opacity: 0.3;
+  }
+  
+  /* 曲线样式 */
+  .curveL {
+    stroke: #8e44ad;
+    stroke-width: 3;
+    fill: none;
+    filter: drop-shadow(0 1px 2px rgba(142,68,173,0.3));
+  }
+  
+  .curveQ {
+    stroke: #8e44ad;
+    stroke-width: 3;
+    fill: none;
+    opacity: 0.9;
+    filter: drop-shadow(0 1px 2px rgba(142,68,173,0.3));
+  }
+  
+  /* 已运行的曲线部分 */
+  .curve-active {
+    stroke: #8e44ad;
+    stroke-width: 3;
+    opacity: 1;
+    fill: none;
+  }
+  
+  /* 未运行的曲线部分 */
+  .curve-inactive {
+    stroke: #c39bd3;
+    stroke-width: 3;
+    opacity: 1;
+    fill: none;
+  }
+  
+  /* 坐标轴样式 */
+  .axis {
+    stroke: #ecf0f1;
+    stroke-width: 1;
+  }
+  
+  /* 面板标题样式 */
+  .panel-title {
+    font-weight: 600;
+    font-size: 14px;
+    fill: #2c3e50;
+    text-anchor: middle;
+  }
+  
+  /* 面板区域点击捕获（透明矩形） */
+  .panel-cap { 
+    fill: transparent; 
+    pointer-events: all; 
+    cursor: pointer; 
+  }
+  
+  /* 强调线样式 */
+  .k {
+    stroke-width: 2;
+    stroke: #e74c3c;
+    opacity: 0.9;
+  }
+  
+  /* 滑块样式 */
+  input[type="range"] {
+    width: 420px;
+    height: 6px;
+    background: #ecf0f1;
+    outline: none;
+    border-radius: 3px;
+    -webkit-appearance: none;
+  }
+  
+  input[type="range"]::-webkit-slider-thumb {
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    background: #3498db;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(52,152,219,0.3);
+  }
+  
+  input[type="range"]::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    background: #3498db;
+    border-radius: 50%;
+    cursor: pointer;
+    border: none;
+    box-shadow: 0 2px 6px rgba(52,152,219,0.3);
+  }
+  
+  /* SVG 容器样式 */
+  .svg-container {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    padding: 20px;
+    overflow: hidden;
+    transition: all 0.3s ease;
+  }
+  
+  /* 放大模式样式 */
+  .zoom-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0,0,0,0.8);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s ease;
+  }
+  
+  .zoom-overlay.active {
+    opacity: 1;
+    visibility: visible;
+  }
+  
+  .zoom-content {
+    background: white;
+    border-radius: 16px;
+    padding: 30px;
+    max-width: 90vw;
+    max-height: 90vh;
+    overflow: auto;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    transform: scale(0.8);
+    transition: transform 0.3s ease;
+    position: relative;
+    z-index: 1;
+  }
+  
+  .zoom-overlay.active .zoom-content {
+    transform: scale(1);
+  }
+  
+  .zoom-close {
+    position: absolute;
+    top: 20px;
+    right: 25px;
+    font-size: 30px;
+    color: white;
+    cursor: pointer;
+    background: rgba(0,0,0,0.5);
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s ease;
+  }
+  
+  .zoom-close:hover {
+    background: rgba(0,0,0,0.7);
+  }
+  
+  /* 面板双击提示 */
+  .panel-hint {
+    opacity: 0;
+    position: absolute;
+    background: rgba(0,0,0,0.8);
+    color: white;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+    z-index: 100;
+  }
+  
+  .panel:hover .panel-hint {
+    opacity: 1;
+  }
+  
+  .panel {
+    position: relative;
+    cursor: pointer;
+  }
+  
+  /* t 值显示样式 */
+  .t-value {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: #3498db;
+    background: #ecf0f1;
+    padding: 4px 12px;
+    border-radius: 6px;
+    margin-left: 12px;
+  }
+</style>
+</head>
+<body>
+<h1 class="main-title">Bézier 曲线几何构造演示</h1>
+<p class="description">
+  通过 de Casteljau 算法展示一次到五次贝塞尔曲线的几何构造过程。拖动下方滑块来观察不同 t 值下的插值过程和曲线生成。
+</p>
+
+<div class="controls">
+  <label for="tRange">参数 t：</label>
+  <input id="tRange" type="range" min="0" max="1" step="0.01" value="0.35" />
+  <span id="tVal" class="t-value">t = 0.35</span>
+</div>
+
+<div class="svg-container">
+
+<svg id="stage" width="1280" height="720" viewBox="0 0 1280 720">
+  <!-- 背景分隔线 -->
+  <line x1="427" y1="0" x2="427" y2="720" class="axis" />
+  <line x1="854" y1="0" x2="854" y2="720" class="axis" />
+  <line x1="0" y1="360" x2="1280" y2="360" class="axis" />
+
+  <!-- 面板标题 -->
+  <text x="213" y="25" class="panel-title">一次（线性）Bézier 曲线</text>
+  <text x="213" y="45" class="panel-title" style="font-size: 11px; fill: #7f8c8d;">P₀ 与 P₁ 的线性插值</text>
+  
+  <text x="640" y="25" class="panel-title">二次 Bézier 曲线</text>
+  <text x="640" y="45" class="panel-title" style="font-size: 11px; fill: #7f8c8d;">两层插值构造（A,B → C）</text>
+  
+  <text x="1067" y="25" class="panel-title">三段三次 Bézier 复合曲线</text>
+  <text x="1067" y="45" class="panel-title" style="font-size: 11px; fill: #7f8c8d;">当前活跃段的几何构造</text>
+  
+  <text x="213" y="385" class="panel-title">三次 Bézier 曲线</text>
+  <text x="213" y="405" class="panel-title" style="font-size: 11px; fill: #7f8c8d;">三层插值（de Casteljau 算法）</text>
+  
+  <text x="640" y="385" class="panel-title">四次 Bézier 曲线</text>
+  <text x="640" y="405" class="panel-title" style="font-size: 11px; fill: #7f8c8d;">四层插值（de Casteljau 算法）</text>
+  
+  <text x="1067" y="385" class="panel-title">五次 Bézier 曲线</text>
+  <text x="1067" y="405" class="panel-title" style="font-size: 11px; fill: #7f8c8d;">五层插值（de Casteljau 算法）</text>
+
+  <!-- 一次 Bézier（左） -->
+  <g id="gLinear">
+    <!-- 控制点 -->
+    <circle id="L_P0" r="5" class="ctrl" />
+    <circle id="L_P1" r="5" class="ctrl" />
+    <text id="L_P0_lbl" class="lbl" dx="-10" dy="-10"></text>
+    <text id="L_P1_lbl" class="lbl" dx="10" dy="-10"></text>
+
+    <!-- 直线（一次 Bézier 的“曲线”本身） -->
+    <line id="L_line" class="curveL" />
+
+    <!-- 几何构造：Q0(t) 是 P0 与 P1 的线性插值点 -->
+    <line id="L_guide" class="guide" />
+    <circle id="L_Q0" r="5.5" class="final" />
+    <text id="L_Q0_lbl" class="lbl" dx="8" dy="14"></text>
+  </g>
+
+  <!-- 二次 Bézier（右） -->
+  <g id="gQuad">
+    <!-- 控制点 -->
+    <circle id="Q_P0" r="5" class="ctrl" />
+    <circle id="Q_P1" r="5" class="ctrl" />
+    <circle id="Q_P2" r="5" class="ctrl" />
+    <text id="Q_P0_lbl" class="lbl" dx="-10" dy="-10"></text>
+    <text id="Q_P1_lbl" class="lbl" dx="10" dy="-10"></text>
+    <text id="Q_P2_lbl" class="lbl" dx="10" dy="-10"></text>
+
+    <!-- 构造折线 -->
+    <line id="Q_seg01" class="guide" />
+    <line id="Q_seg12" class="guide" />
+
+    <!-- 一层插值：A(t)=lerp(P0,P1), B(t)=lerp(P1,P2) -->
+    <circle id="Q_A" r="5" class="interp" />
+    <circle id="Q_B" r="5" class="interp" />
+    <text id="Q_A_lbl" class="lbl" dx="-10" dy="16"></text>
+    <text id="Q_B_lbl" class="lbl" dx="8" dy="16"></text>
+
+    <!-- 二层插值：C(t)=lerp(A,B) -->
+    <line id="Q_AB" class="guide k" />
+    <circle id="Q_C" r="5.5" class="final" />
+    <text id="Q_C_lbl" class="lbl" dx="8" dy="14"></text>
+
+    <!-- 二次 Bézier 曲线 -->
+    <path id="Q_curve" class="curveQ" />
+  </g>
+
+  <!-- 三段三次 Bézier（右上） -->
+  <g id="gCubicChain"></g>
+
+  <!-- 三次 Bézier（左下） -->
+  <g id="gCubic"></g>
+
+  <!-- 四次 Bézier（中下） -->
+  <g id="gQuartic"></g>
+
+  <!-- 五次 Bézier（右下） -->
+  <g id="gQuintic"></g>
+</svg>
+</div>
+
+<div style="margin-top: 50px; padding: 30px; background: white; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); max-width: 1280px; margin-left: auto; margin-right: auto;">
+  <h3 style="color: #2c3e50; margin-bottom: 25px; text-align: center; font-size: 22px;">操作指南和说明</h3>
+  
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start;">
+    <!-- 左侧：操作指南 -->
+    <div>
+      <h4 style="color: #34495e; margin-bottom: 18px; font-size: 17px;">🎮 操作指南</h4>
+      <ul style="color: #555; line-height: 2; margin: 0; padding-left: 25px;">
+        <li>拖动上方滑块来改变 <strong>t 值</strong>，观察插值过程</li>
+        <li><strong>双击任意面板</strong>进入放大模式，查看详细构造</li>
+        <li>放大模式下可用 <strong>ESC 键</strong>或点击背景退出</li>
+        <li>滑块在放大模式下会<strong>实时同步</strong>更新</li>
+      </ul>
+    </div>
+    
+    <!-- 右侧：颜色和形状说明 -->
+    <div>
+      <h4 style="color: #34495e; margin-bottom: 18px; font-size: 17px;">🎨 颜色和形状说明</h4>
+      <ul style="color: #555; line-height: 2; margin: 0; padding-left: 25px;">
+        <li><strong style="color: #e67e22;">🟠 控制点</strong>：橙色线框圆形，定义曲线的形状</li>
+        <li><strong style="color: #3498db;">🔵 第一层插值点</strong>：蓝色线框圆形</li>
+        <li><strong style="color: #9b59b6;">🟪 第二层插值点</strong>：紫色线框方形</li>
+        <li><strong style="color: #f39c12;">🔺 第三层插值点</strong>：橙色线框三角形</li>
+        <li><strong style="color: #e67e22;">🔶 第四层插值点</strong>：深橙色线框菱形</li>
+        <li><strong style="color: #e74c3c;">⭐ 最终结果点</strong>：红色线框五角星，位于曲线上</li>
+      </ul>
+    </div>
+  </div>
+  
+  <div style="margin-top: 30px; padding-top: 25px; border-top: 1px solid #ecf0f1;">
+    <h4 style="color: #34495e; margin-bottom: 18px; font-size: 17px;">📚 算法原理</h4>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
+      <div>
+        <p style="color: #7f8c8d; font-size: 15px; margin: 0; line-height: 1.7;">
+          <strong>de Casteljau 算法</strong>通过递归线性插值来构造 Bézier 曲线。每一层都将相邻控制点进行线性插值，直到得到曲线上的最终点。
+        </p>
+      </div>
+      <div>
+        <p style="color: #7f8c8d; font-size: 15px; margin: 0; line-height: 1.7;">
+          <strong>视觉设计</strong>：所有形状采用线框样式，不同颜色的虚线代表不同的插值层级，颜色较淡的部分表示尚未运行到的计算步骤。
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ========== 核心算法函数 ==========
+  
+  /**
+   * 线性插值函数
+   * @param {Array} p0 - 起始点 [x, y]
+   * @param {Array} p1 - 结束点 [x, y]
+   * @param {number} t - 插值参数 (0-1)
+   * @returns {Array} 插值结果点 [x, y]
+   */
+  const lerp = (p0, p1, t) => [ 
+    p0[0] + (p1[0] - p0[0]) * t, 
+    p0[1] + (p1[1] - p0[1]) * t 
+  ];
+  
+  // SVG 元素创建辅助函数
+  const NS = 'http://www.w3.org/2000/svg';
+  const svgEl = (tag, attrs = {}) => { 
+    const el = document.createElementNS(NS, tag); 
+    for (const k in attrs) el.setAttribute(k, attrs[k]); 
+    return el; 
+  };
+  
+  /**
+   * 创建不同形状的插值点
+   * @param {Array} point - 点坐标 [x, y]
+   * @param {number} level - 层级（1=圆形, 2=方形, 3=三角形, 4=菱形）
+   * @param {number} size - 大小
+   * @param {boolean} isActive - 是否激活状态
+   * @returns {Element} SVG 元素
+   */
+  const createShapeElement = (point, level, size = 5, isActive = true) => {
+    const [x, y] = point;
+    const activeClass = isActive ? '' : ' inactive';
+    
+    switch(level) {
+      case 1: // 圆形
+        return svgEl('circle', { 
+          cx: x, cy: y, r: size, 
+          class: `interp-level-1${activeClass}` 
+        });
+        
+      case 2: // 方形
+        return svgEl('rect', { 
+          x: x - size, y: y - size, 
+          width: size * 2, height: size * 2, 
+          class: `interp-level-2${activeClass}`
+        });
+        
+      case 3: // 三角形
+        const trianglePath = `M ${x},${y - size} L ${x + size * 0.866},${y + size * 0.5} L ${x - size * 0.866},${y + size * 0.5} Z`;
+        return svgEl('path', { 
+          d: trianglePath, 
+          class: `interp-level-3${activeClass}`
+        });
+        
+      case 4: // 菱形
+        const diamondPath = `M ${x},${y - size} L ${x + size},${y} L ${x},${y + size} L ${x - size},${y} Z`;
+        return svgEl('path', { 
+          d: diamondPath, 
+          class: `interp-level-4${activeClass}`
+        });
+        
+      default: // 默认圆形
+        return svgEl('circle', { 
+          cx: x, cy: y, r: size, 
+          class: `interp-level-1${activeClass}` 
+        });
+    }
+  };
+  
+  /**
+   * 创建五角星形状（用于最终点）
+   * @param {Array} point - 点坐标 [x, y]
+   * @param {number} size - 大小
+   * @param {boolean} isActive - 是否激活状态
+   * @returns {Element} SVG 元素
+   */
+  const createStarElement = (point, size = 6, isActive = true) => {
+    const [x, y] = point;
+    const activeClass = isActive ? '' : ' inactive';
+    let starPath = '';
+    
+    for (let i = 0; i < 10; i++) {
+      const angle = (i * Math.PI) / 5;
+      const radius = i % 2 === 0 ? size : size * 0.4;
+      const px = x + radius * Math.cos(angle - Math.PI / 2);
+      const py = y + radius * Math.sin(angle - Math.PI / 2);
+      starPath += (i === 0 ? `M ${px},${py}` : ` L ${px},${py}`);
+    }
+    starPath += ' Z';
+    
+    return svgEl('path', { 
+      d: starPath, 
+      class: `final${activeClass}`,
+      fill: 'none'
+    });
+  };
+  
+  /**
+   * 获取层级对应的引导线样式
+   * @param {number} level - 层级
+   * @param {boolean} isActive - 是否激活状态
+   * @returns {string} CSS 类名
+   */
+  const getGuideClass = (level, isActive = true) => {
+    const baseClass = level > 0 && level <= 5 ? `guide-level-${level}` : 'guide';
+    return isActive ? baseClass : `${baseClass} inactive`;
+  };
+  
+  // ========== 双击放大功能 ==========
+  
+  let zoomOverlay = null;
+  let zoomScale = 1;
+  let zoomRaf = 0;
+
+  const applyZoom = (scale) => {
+    zoomScale = Math.max(0.5, Math.min(3, scale));
+    if (zoomOverlay && zoomOverlay.classList.contains('active')) {
+      const zoomSvg = zoomOverlay.querySelector('svg');
+      if (zoomSvg) {
+        zoomSvg.style.transform = `scale(${zoomScale})`;
+        zoomSvg.style.transformOrigin = 'center center';
+      }
+    }
+  };
+
+  const scheduleZoomRedraw = (panelId, t) => {
+    if (!zoomOverlay || !zoomOverlay.classList.contains('active')) return;
+    const zoomSvg = zoomOverlay.querySelector('svg');
+    if (!zoomSvg) return;
+    if (zoomRaf) cancelAnimationFrame(zoomRaf);
+    zoomRaf = requestAnimationFrame(() => {
+      drawZoomedPanel(zoomSvg, panelId, t);
+      zoomRaf = 0;
+    });
+  };
+  
+  /**
+   * 初始化放大模式的DOM结构
+   */
+  const initZoomMode = () => {
+    if (zoomOverlay) return;
+    
+    zoomOverlay = document.createElement('div');
+    zoomOverlay.className = 'zoom-overlay';
+    zoomOverlay.innerHTML = `
+      <div class="zoom-close">&times;</div>
+      <div class="zoom-content"></div>
+    `;
+    document.body.appendChild(zoomOverlay);
+    
+    // 点击关闭按钮或背景关闭放大模式
+    zoomOverlay.querySelector('.zoom-close').onclick = closeZoomMode;
+    zoomOverlay.onclick = (e) => {
+      if (e.target === zoomOverlay) closeZoomMode();
+    };
+    
+    // ESC 键关闭
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeZoomMode();
+    });
+  };
+  
+  /**
+   * 打开放大模式
+   * @param {string} panelId - 面板 ID
+   * @param {string} title - 面板标题
+   */
+  const openZoomMode = (panelId, title) => {
+    if (!zoomOverlay) initZoomMode();
+    
+    const originalPanel = document.getElementById(panelId);
+    const zoomContent = zoomOverlay.querySelector('.zoom-content');
+    
+    // 创建放大版本的SVG
+    const zoomSvg = document.createElementNS(NS, 'svg');
+    zoomSvg.setAttribute('width', '800');
+    zoomSvg.setAttribute('height', '600');
+    zoomSvg.setAttribute('viewBox', '0 0 800 600');
+    zoomSvg.style.border = '1px solid #ddd';
+    zoomSvg.style.borderRadius = '8px';
+    zoomSvg.style.transition = 'transform 0.15s ease';
+    zoomSvg.style.willChange = 'transform';
+    zoomSvg.style.position = 'relative';
+    zoomSvg.style.zIndex = '1';
+    
+    // 添加标题
+    const titleEl = document.createElement('h2');
+    titleEl.textContent = title;
+    titleEl.style.textAlign = 'center';
+    titleEl.style.color = '#2c3e50';
+    titleEl.style.marginBottom = '20px';
+    
+    // 工具栏：本地 t 滑块 + 缩放按钮
+    const toolbar = document.createElement('div');
+    toolbar.style.display = 'flex';
+    toolbar.style.alignItems = 'center';
+    toolbar.style.gap = '10px';
+    toolbar.style.marginBottom = '12px';
+    toolbar.style.justifyContent = 'center';
+    toolbar.style.position = 'relative';
+    toolbar.style.zIndex = '2';
+    
+    const tLabel = document.createElement('span');
+    tLabel.textContent = 't:';
+    tLabel.style.color = '#34495e';
+    
+    const tInput = document.createElement('input');
+    tInput.type = 'range';
+    tInput.min = '0';
+    tInput.max = '1';
+    tInput.step = '0.01';
+    tInput.value = document.getElementById('tRange').value;
+    tInput.style.width = '300px';
+    
+    const btnMinus = document.createElement('button');
+    btnMinus.textContent = '−';
+    btnMinus.style.padding = '4px 10px';
+    const btnPlus = document.createElement('button');
+    btnPlus.textContent = '+';
+    btnPlus.style.padding = '4px 10px';
+    const btnReset = document.createElement('button');
+    btnReset.textContent = '重置';
+    btnReset.style.padding = '4px 10px';
+    
+    toolbar.appendChild(tLabel);
+    toolbar.appendChild(tInput);
+    toolbar.appendChild(btnMinus);
+    toolbar.appendChild(btnPlus);
+    toolbar.appendChild(btnReset);
+    
+    zoomContent.innerHTML = '';
+    zoomContent.appendChild(titleEl);
+    // 先添加工具栏，再添加 SVG，确保 DOM 层级上工具栏在上方
+    zoomContent.appendChild(toolbar);
+    zoomContent.appendChild(zoomSvg);
+    
+    // 显示放大模式（避免重复叠加旧内容）
+    zoomOverlay.dataset.activePanelId = panelId;
+    zoomOverlay.classList.add('active');
+    
+    // 根据面板类型绘制放大版本
+    const currentT = parseFloat(document.getElementById('tRange').value);
+    drawZoomedPanel(zoomSvg, panelId, currentT);
+    applyZoom(1);
+
+    // 本地 t 滑块（仅更新放大窗口，避免主画布重复重绘）
+    tInput.addEventListener('input', () => {
+      const t = parseFloat(tInput.value);
+      scheduleZoomRedraw(panelId, t);
+    });
+
+    // SVG 滚轮缩放（限制在放大窗口内部生效）
+    zoomSvg.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.1 : -0.1;
+      applyZoom(zoomScale + delta);
+    }, { passive: false });
+
+    // 按钮缩放
+    btnMinus.onclick = () => applyZoom(zoomScale - 0.2);
+    btnPlus.onclick = () => applyZoom(zoomScale + 0.2);
+    btnReset.onclick = () => applyZoom(1);
+  };
+  
+  /**
+   * 关闭放大模式
+   */
+  const closeZoomMode = () => {
+    if (zoomOverlay) {
+      zoomOverlay.classList.remove('active');
+    }
+  };
+  
+  /**
+   * 绘制 Bézier 曲线路径
+   * @param {Array} points - 控制点数组
+   * @param {number} steps - 细分步数
+   * @returns {string} SVG 路径字符串
+   */
+  const drawCurvePath = (points, steps = 64) => {
+    let d = '';
+    for (let i = 0; i <= steps; i++) {
+      const tt = i / steps;
+      const levels = deCasteljauLevels(points, tt);
+      const p = levels[levels.length - 1][0];
+      d += (i === 0 ? `M ${p[0]},${p[1]}` : ` L ${p[0]},${p[1]}`);
+    }
+    return d;
+  };
+
+  // 采样得到点列
+  const sampleCurvePoints = (points, steps = 32) => {
+    const out = [];
+    for (let i = 0; i <= steps; i++) {
+      const tt = i / steps;
+      const levels = deCasteljauLevels(points, tt);
+      out.push(levels[levels.length - 1][0]);
+    }
+    return out;
+  };
+
+  const pointsToPath = (pts) => {
+    if (!pts || pts.length === 0) return '';
+    let d = `M ${pts[0][0]},${pts[0][1]}`;
+    for (let i = 1; i < pts.length; i++) d += ` L ${pts[i][0]},${pts[i][1]}`;
+    return d;
+  };
+  
+  /**
+   * 绘制分段曲线（区分已运行和未运行部分）
+   * @param {Element} container - 容器元素
+   * @param {Array} points - 控制点数组
+   * @param {number} currentT - 当前 t 值
+   * @param {number} steps - 细分步数
+   */
+  const drawSegmentedCurve = (container, points, currentT, steps = 64) => {
+    // 清除之前的曲线
+    const existingCurves = container.querySelectorAll('path.curveQ, path.curve-active, path.curve-inactive');
+    existingCurves.forEach(curve => curve.remove());
+    
+    const activePath = [];
+    const inactivePath = [];
+    
+    for (let i = 0; i <= steps; i++) {
+      const tt = i / steps;
+      const levels = deCasteljauLevels(points, tt);
+      const p = levels[levels.length - 1][0];
+      
+      if (tt <= currentT) {
+        activePath.push(p);
+      } else {
+        inactivePath.push(p);
+      }
+    }
+    
+    // 绘制已运行部分（亮色）
+    if (activePath.length > 1) {
+      let activeD = `M ${activePath[0][0]},${activePath[0][1]}`;
+      for (let i = 1; i < activePath.length; i++) {
+        activeD += ` L ${activePath[i][0]},${activePath[i][1]}`;
+      }
+      container.appendChild(svgEl('path', { d: activeD, class: 'curve-active', fill: 'none' }));
+    }
+    
+    // 绘制未运行部分（淡色）
+    if (inactivePath.length > 1) {
+      let inactiveD = '';
+      if (activePath.length > 0) {
+        // 从最后一个活跃点开始
+        inactiveD = `M ${activePath[activePath.length - 1][0]},${activePath[activePath.length - 1][1]}`;
+        for (let i = 0; i < inactivePath.length; i++) {
+          inactiveD += ` L ${inactivePath[i][0]},${inactivePath[i][1]}`;
+        }
+      } else {
+        // 全部都是未活跃部分
+        inactiveD = `M ${inactivePath[0][0]},${inactivePath[0][1]}`;
+        for (let i = 1; i < inactivePath.length; i++) {
+          inactiveD += ` L ${inactivePath[i][0]},${inactivePath[i][1]}`;
+        }
+      }
+      container.appendChild(svgEl('path', { d: inactiveD, class: 'curve-inactive', fill: 'none' }));
+    }
+  };
+  
+  /**
+   * de Casteljau 算法 - 计算所有层级的插值点
+   * @param {Array} pts - 控制点数组
+   * @param {number} t - 参数值 (0-1)
+   * @returns {Array} 各层级插值点的二维数组
+   */
+  const deCasteljauLevels = (pts, t) => {
+    const levels = [pts];
+    while (levels[levels.length - 1].length > 1) {
+      const prev = levels[levels.length - 1];
+      const next = [];
+      for (let i = 0; i < prev.length - 1; i++) {
+        next.push(lerp(prev[i], prev[i + 1], t));
+      }
+      levels.push(next);
+    }
+    return levels;
+  };
+
+  // ========== 控制点定义 ==========
+  
+  // 一次 Bézier 曲线控制点
+  const L_P0 = [70, 280];
+  const L_P1 = [330, 120];
+
+  // 二次 Bézier 曲线控制点
+  const Q_P0 = [460, 280];
+  const Q_P1 = [620, 120];
+  const Q_P2 = [810, 280];
+
+  // 三次 Bézier 曲线控制点
+  const C3_P0 = [70, 620];
+  const C3_P1 = [180, 440];
+  const C3_P2 = [290, 680];
+  const C3_P3 = [410, 500];
+
+  // 四次 Bézier 曲线控制点
+  const C4_P0 = [460, 620];
+  const C4_P1 = [550, 460];
+  const C4_P2 = [640, 720];
+  const C4_P3 = [740, 500];
+  const C4_P4 = [830, 620];
+
+  // 五次 Bézier 曲线控制点
+  const C5_P0 = [890, 620];
+  const C5_P1 = [960, 440];
+  const C5_P2 = [1030, 720];
+  const C5_P3 = [1100, 440];
+  const C5_P4 = [1170, 680];
+  const C5_P5 = [1240, 500];
+
+  // 三段三次 Bézier 复合曲线控制点
+  const CH_S1 = [[890, 280], [930, 140], [980, 140], [1020, 280]];
+  const CH_S2 = [[1020, 280], [1060, 340], [1100, 340], [1140, 280]];
+  const CH_S3 = [[1140, 280], [1180, 160], [1220, 160], [1250, 280]];
+  const CHAIN = [CH_S1, CH_S2, CH_S3];
+
+  const $ = (id) => document.getElementById(id);
+  const setXY = (el, p) => { el.setAttribute('cx', p[0]); el.setAttribute('cy', p[1]); };
+  const setLine = (el, a, b) => { el.setAttribute('x1', a[0]); el.setAttribute('y1', a[1]); el.setAttribute('x2', b[0]); el.setAttribute('y2', b[1]); };
+
+  function update(t){
+    $('tVal').textContent = `t = ${t.toFixed(2)}`;
+
+    // 一次：直线、引导线、Q0(t)
+    setXY($('L_P0'), L_P0);
+    setXY($('L_P1'), L_P1);
+    $('L_P0_lbl').setAttribute('x', L_P0[0]); $('L_P0_lbl').setAttribute('y', L_P0[1]); $('L_P0_lbl').textContent = 'P₀';
+    $('L_P1_lbl').setAttribute('x', L_P1[0]); $('L_P1_lbl').setAttribute('y', L_P1[1]); $('L_P1_lbl').textContent = 'P₁';
+
+    setLine($('L_line'), L_P0, L_P1);  // 一次"曲线"就是线段
+    setLine($('L_guide'), L_P0, L_P1);
+    $('L_guide').setAttribute('class', 'guide'); // 使用默认引导线样式
+
+    const L_Q0p = lerp(L_P0, L_P1, t);
+    
+    // 清除原有的最终点，使用统一形状绘制
+    const linearG = $('gLinear');
+    const existingFinal = linearG.querySelectorAll('.final');
+    existingFinal.forEach(shape => shape.remove());
+    
+    // 为一次曲线添加分段效果
+    drawSegmentedCurve(linearG, [L_P0, L_P1], t, 20);
+    
+    // 使用五角星绘制最终点
+    linearG.appendChild(createStarElement(L_Q0p, 6, true));
+    
+    $('L_Q0_lbl').setAttribute('x', L_Q0p[0]); $('L_Q0_lbl').setAttribute('y', L_Q0p[1]); $('L_Q0_lbl').textContent = 'B(t)';
+
+    // 二次：控制点与构造折线
+    setXY($('Q_P0'), Q_P0); setXY($('Q_P1'), Q_P1); setXY($('Q_P2'), Q_P2);
+    $('Q_P0_lbl').setAttribute('x', Q_P0[0]); $('Q_P0_lbl').setAttribute('y', Q_P0[1]); $('Q_P0_lbl').textContent = 'P₀';
+    $('Q_P1_lbl').setAttribute('x', Q_P1[0]); $('Q_P1_lbl').setAttribute('y', Q_P1[1]); $('Q_P1_lbl').textContent = 'P₁';
+    $('Q_P2_lbl').setAttribute('x', Q_P2[0]); $('Q_P2_lbl').setAttribute('y', Q_P2[1]); $('Q_P2_lbl').textContent = 'P₂';
+
+    setLine($('Q_seg01'), Q_P0, Q_P1);
+    $('Q_seg01').setAttribute('class', 'guide'); // 控制多边形使用默认样式
+    setLine($('Q_seg12'), Q_P1, Q_P2);
+    $('Q_seg12').setAttribute('class', 'guide'); // 控制多边形使用默认样式
+
+    // 一层插值 - 使用统一的形状绘制
+    const A = lerp(Q_P0, Q_P1, t);
+    const B = lerp(Q_P1, Q_P2, t);
+    
+    // 清除原有的插值点，使用统一形状绘制
+    const quadG = $('gQuad');
+    const existingShapes = quadG.querySelectorAll('.interp, .interp-level-1, .final');
+    existingShapes.forEach(shape => shape.remove());
+    
+    // 绘制第一层插值点（圆形）
+    quadG.appendChild(createShapeElement(A, 1, 5, true));
+    quadG.appendChild(createShapeElement(B, 1, 5, true));
+    
+    // 仅保留最终点 B(t) 的标注，不显示 A(t)/B(t)（第一层）
+    $('Q_A_lbl').textContent = '';
+    $('Q_B_lbl').textContent = '';
+
+    // 再多一层插值 - 使用五角星
+    setLine($('Q_AB'), A, B);
+    // A、B 属于第 1 层，相邻点连线属于第 2 层，引导线应使用第二层样式
+    $('Q_AB').setAttribute('class', 'guide-level-2');
+    
+    const C = lerp(A, B, t);
+    
+    // 最终点使用五角星
+    quadG.appendChild(createStarElement(C, 6, true));
+    
+    $('Q_C_lbl').setAttribute('x', C[0]); $('Q_C_lbl').setAttribute('y', C[1]); $('Q_C_lbl').textContent = 'B(t)';
+
+    // 二次 Bézier 曲线（使用分段绘制）
+    drawSegmentedCurve(quadG, [Q_P0, Q_P1, Q_P2], t, 40);
+
+    // 三次、四次、五次：使用通用渲染
+    drawPanel('gCubic', [C3_P0, C3_P1, C3_P2, C3_P3], t);
+    drawPanel('gQuartic', [C4_P0, C4_P1, C4_P2, C4_P3, C4_P4], t);
+    drawPanel('gQuintic', [C5_P0, C5_P1, C5_P2, C5_P3, C5_P4, C5_P5], t);
+
+    // 三段三次复合曲线（右上）
+    drawCubicChainPanel('gCubicChain', CHAIN, t);
+  }
+
+  function drawPanel(groupId, controlPoints, t) {
+    const g = $(groupId);
+    while (g.firstChild) g.removeChild(g.firstChild);
+
+    // 折线：控制点相连（灰色虚线）
+    for (let i = 0; i < controlPoints.length - 1; i++) {
+      g.appendChild(svgEl('line', {
+        x1: controlPoints[i][0], y1: controlPoints[i][1],
+        x2: controlPoints[i + 1][0], y2: controlPoints[i + 1][1],
+        class: 'guide'
+      }));
+    }
+
+    // 控制点
+    controlPoints.forEach((p, idx) => {
+      g.appendChild(svgEl('circle', { cx: p[0], cy: p[1], r: 5, class: 'ctrl' }));
+      const lbl = svgEl('text', { x: p[0], y: p[1], class: 'lbl' });
+      lbl.textContent = `P₀₁₂₃₄₅`.charAt(idx) || `P${idx}`;
+      lbl.setAttribute('dx', idx === 0 ? '-10' : '10');
+      lbl.setAttribute('dy', '-10');
+      g.appendChild(lbl);
+    });
+
+    // de Casteljau 全层
+    const levels = deCasteljauLevels(controlPoints, t);
+
+    // 逐层绘制：中间层点、连线
+    for (let levelIndex = 1; levelIndex < levels.length; levelIndex++) {
+      const isLast = (levelIndex === levels.length - 1);
+      const pts = levels[levelIndex];
+      const maxLevel = levels.length - 1;
+
+      // 连线（不同层级使用不同样式的虚线）
+      const guideClass = getGuideClass(levelIndex, true); // 当前层总是激活的
+      for (let i = 0; i < pts.length - 1; i++) {
+        g.appendChild(svgEl('line', {
+          x1: pts[i][0], y1: pts[i][1], 
+          x2: pts[i + 1][0], y2: pts[i + 1][1],
+          class: guideClass
+        }));
+      }
+
+      // 点：不同层级使用不同形状
+      pts.forEach((p, i) => {
+        if (isLast) {
+          // 最终点使用五角星
+          g.appendChild(createStarElement(p, 6, true));
+          if (i === 0) {
+            const lbl = svgEl('text', { x: p[0], y: p[1], class: 'lbl' });
+            lbl.textContent = 'B(t)';
+            lbl.setAttribute('dx', '8');
+            lbl.setAttribute('dy', '14');
+            g.appendChild(lbl);
+          }
+        } else {
+          // 中间层使用不同形状，当前 t 值下所有显示的点都是激活的
+          g.appendChild(createShapeElement(p, levelIndex, 5, true));
+        }
+      });
+    }
+
+    // 绘制分段曲线（区分已运行和未运行部分）
+    drawSegmentedCurve(g, controlPoints, t, 80);
+  }
+
+  function drawCubicChainPanel(groupId, segments, tGlobal) {
+    const g = $(groupId);
+    while (g.firstChild) g.removeChild(g.firstChild);
+
+    // 复合曲线：逐段采样并按全局 t 分段着色，确保路径为各三次段的拼接
+    const stepsPerSegment = 40;
+    const chainPoints = [];
+    segments.forEach((seg, index) => {
+      const pts = sampleCurvePoints(seg, stepsPerSegment);
+      if (index === 0) {
+        chainPoints.push(...pts);
+      } else {
+        chainPoints.push(...pts.slice(1)); // 跳过段首重复点
+      }
+    });
+
+    const totalCount = chainPoints.length;
+    const cutIndex = Math.max(0, Math.min(totalCount - 1, Math.floor(tGlobal * (totalCount - 1))));
+    const activePts = chainPoints.slice(0, cutIndex + 1);
+    const inactivePts = chainPoints.slice(cutIndex);
+
+    // 清除之前的曲线
+    const prev = g.querySelectorAll('path.curve-active, path.curve-inactive');
+    prev.forEach(p => p.remove());
+
+    if (activePts.length > 1) {
+      g.appendChild(svgEl('path', { d: pointsToPath(activePts), class: 'curve-active', fill: 'none' }));
+    }
+    if (inactivePts.length > 1) {
+      g.appendChild(svgEl('path', { d: pointsToPath(inactivePts), class: 'curve-inactive', fill: 'none' }));
+    }
+
+    // 背景控制多边折线与控制点
+    segments.forEach(seg => {
+      for (let i = 0; i < 3; i++) {
+        g.appendChild(svgEl('line', {
+          x1: seg[i][0], y1: seg[i][1], x2: seg[i + 1][0], y2: seg[i + 1][1], class: 'guide'
+        }));
+      }
+      seg.forEach((p, idx) => {
+        g.appendChild(svgEl('circle', { cx: p[0], cy: p[1], r: 4.5, class: 'ctrl' }));
+      });
+    });
+
+    // 将全局 t ∈ [0,1] 映射到分段局部 t
+    const n = segments.length;
+    let segIndex = Math.floor(tGlobal * n);
+    if (segIndex >= n) segIndex = n - 1;
+    let tLocal = tGlobal * n - segIndex;
+    if (tGlobal === 1) tLocal = 1;
+
+    const active = segments[segIndex];
+    const levels = deCasteljauLevels(active, tLocal);
+
+    // 高亮当前段的 de Casteljau 几何构造
+    for (let levelIndex = 1; levelIndex < levels.length; levelIndex++) {
+      const isLast = (levelIndex === levels.length - 1);
+      const pts = levels[levelIndex];
+      
+      // 连线（使用统一的引导线样式）
+      const guideClass = getGuideClass(levelIndex, true);
+      for (let i = 0; i < pts.length - 1; i++) {
+        g.appendChild(svgEl('line', {
+          x1: pts[i][0], y1: pts[i][1], x2: pts[i + 1][0], y2: pts[i + 1][1], 
+          class: guideClass
+        }));
+      }
+      
+      // 点（使用统一的形状绘制）
+      pts.forEach((p, i) => {
+        if (isLast) {
+          g.appendChild(createStarElement(p, 6, true));
+          if (i === 0) {
+            const lbl = svgEl('text', { x: p[0], y: p[1], class: 'lbl' });
+            lbl.textContent = 'B(t)';
+            lbl.setAttribute('dx', '8');
+            lbl.setAttribute('dy', '14');
+            g.appendChild(lbl);
+          }
+        } else {
+          g.appendChild(createShapeElement(p, levelIndex, 5, true));
+        }
+      });
+    }
+  }
+
+  /**
+   * 绘制放大模式下的面板
+   * @param {Element} svg - 放大模式下的 SVG 元素
+   * @param {string} panelType - 面板类型
+   * @param {number} t - 参数值
+   */
+  const drawZoomedPanel = (svg, panelType, t) => {
+    // 清空 SVG
+    // 如果已有内容，直接复用群组，仅替换其内部，减少 DOM 抖动
+    let g = svg.querySelector('g.__zoom_root__');
+    if (!g) {
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', '__zoom_root__');
+      svg.appendChild(g);
+    } else {
+      while (g.firstChild) g.removeChild(g.firstChild);
+    }
+    
+    // 根据面板类型调整控制点坐标到放大窗口中央
+    const centerX = 400, centerY = 300;
+    let controlPoints = [];
+    
+    switch(panelType) {
+      case 'gLinear':
+        controlPoints = [[centerX-120, centerY], [centerX+120, centerY-80]];
+        break;
+      case 'gQuad':
+        controlPoints = [[centerX-150, centerY], [centerX, centerY-100], [centerX+150, centerY]];
+        break;
+      case 'gCubic':
+        controlPoints = [[centerX-180, centerY+40], [centerX-80, centerY-60], [centerX+80, centerY+80], [centerX+180, centerY-40]];
+        break;
+      case 'gQuartic':
+        controlPoints = [[centerX-200, centerY+40], [centerX-100, centerY-60], [centerX, centerY+100], [centerX+100, centerY-60], [centerX+200, centerY+40]];
+        break;
+      case 'gQuintic':
+        controlPoints = [[centerX-220, centerY+40], [centerX-132, centerY-60], [centerX-44, centerY+100], [centerX+44, centerY-60], [centerX+132, centerY+80], [centerX+220, centerY-40]];
+        break;
+      default:
+        return;
+    }
+    
+    // 使用已创建的根组 g
+    
+    // 根据面板类型绘制内容
+    if (panelType === 'gLinear') {
+      drawLinearZoomed(g, controlPoints, t);
+    } else if (panelType === 'gQuad') {
+      drawQuadraticZoomed(g, controlPoints, t);
+    } else {
+      drawHighOrderZoomed(g, controlPoints, t);
+    }
+  };
+  
+  /**
+   * 绘制放大版本的一次 Bézier 曲线
+   */
+  const drawLinearZoomed = (g, controlPoints, t) => {
+    const [P0, P1] = controlPoints;
+    
+    // 控制点
+    g.appendChild(svgEl('circle', { cx: P0[0], cy: P0[1], r: 8, class: 'ctrl' }));
+    g.appendChild(svgEl('circle', { cx: P1[0], cy: P1[1], r: 8, class: 'ctrl' }));
+    
+    // 标签
+    const lbl0 = svgEl('text', { x: P0[0], y: P0[1], class: 'lbl', dx: '-15', dy: '-15' });
+    lbl0.textContent = 'P₀';
+    g.appendChild(lbl0);
+    
+    const lbl1 = svgEl('text', { x: P1[0], y: P1[1], class: 'lbl', dx: '15', dy: '-15' });
+    lbl1.textContent = 'P₁';
+    g.appendChild(lbl1);
+    
+    // 直线
+    g.appendChild(svgEl('line', { x1: P0[0], y1: P0[1], x2: P1[0], y2: P1[1], class: 'curveL' }));
+    g.appendChild(svgEl('line', { x1: P0[0], y1: P0[1], x2: P1[0], y2: P1[1], class: 'guide' }));
+    
+    // 插值点
+    const Q = lerp(P0, P1, t);
+    g.appendChild(createStarElement(Q, 10));
+    
+    const lblQ = svgEl('text', { x: Q[0], y: Q[1], class: 'lbl', dx: '12', dy: '20' });
+    lblQ.textContent = 'Q₀(t)';
+    g.appendChild(lblQ);
+  };
+  
+  /**
+   * 绘制放大版本的二次 Bézier 曲线
+   */
+  const drawQuadraticZoomed = (g, controlPoints, t) => {
+    const [P0, P1, P2] = controlPoints;
+    
+    // 控制多边形
+    g.appendChild(svgEl('line', { x1: P0[0], y1: P0[1], x2: P1[0], y2: P1[1], class: 'guide' }));
+    g.appendChild(svgEl('line', { x1: P1[0], y1: P1[1], x2: P2[0], y2: P2[1], class: 'guide' }));
+    
+    // 控制点
+    g.appendChild(svgEl('circle', { cx: P0[0], cy: P0[1], r: 8, class: 'ctrl' }));
+    g.appendChild(svgEl('circle', { cx: P1[0], cy: P1[1], r: 8, class: 'ctrl' }));
+    g.appendChild(svgEl('circle', { cx: P2[0], cy: P2[1], r: 8, class: 'ctrl' }));
+    
+    // 标签
+    [P0, P1, P2].forEach((p, i) => {
+      const lbl = svgEl('text', { x: p[0], y: p[1], class: 'lbl' });
+      lbl.textContent = `P${i}`;
+      lbl.setAttribute('dx', i === 1 ? '15' : (i === 0 ? '-15' : '15'));
+      lbl.setAttribute('dy', '-15');
+      g.appendChild(lbl);
+    });
+    
+    // 第一层插值
+    const A = lerp(P0, P1, t);
+    const B = lerp(P1, P2, t);
+    
+    g.appendChild(createShapeElement(A, 1, 8));
+    g.appendChild(createShapeElement(B, 1, 8));
+    
+    // 第二层引导线（A、B 为第一层点，其连线属于第二层）
+    g.appendChild(svgEl('line', { x1: A[0], y1: A[1], x2: B[0], y2: B[1], class: 'guide-level-2' }));
+    
+    // 最终点
+    const C = lerp(A, B, t);
+    g.appendChild(createStarElement(C, 10));
+    
+    // 曲线
+    const curvePath = drawCurvePath(controlPoints, 100);
+    g.appendChild(svgEl('path', { d: curvePath, class: 'curveQ', fill: 'none' }));
+  };
+  
+  /**
+   * 绘制放大版本的高阶 Bézier 曲线
+   */
+  const drawHighOrderZoomed = (g, controlPoints, t) => {
+    // 控制多边形
+    for (let i = 0; i < controlPoints.length - 1; i++) {
+      g.appendChild(svgEl('line', {
+        x1: controlPoints[i][0], y1: controlPoints[i][1],
+        x2: controlPoints[i + 1][0], y2: controlPoints[i + 1][1],
+        class: 'guide'
+      }));
+    }
+    
+    // 控制点
+    controlPoints.forEach((p, idx) => {
+      g.appendChild(svgEl('circle', { cx: p[0], cy: p[1], r: 8, class: 'ctrl' }));
+      const lbl = svgEl('text', { x: p[0], y: p[1], class: 'lbl' });
+      lbl.textContent = `P${idx}`;
+      lbl.setAttribute('dx', idx === 0 ? '-15' : '15');
+      lbl.setAttribute('dy', '-15');
+      g.appendChild(lbl);
+    });
+    
+    // de Casteljau 算法的所有层级
+    const levels = deCasteljauLevels(controlPoints, t);
+    
+    for (let levelIndex = 1; levelIndex < levels.length; levelIndex++) {
+      const isLast = (levelIndex === levels.length - 1);
+      const pts = levels[levelIndex];
+      
+      // 连线
+      const guideClass = getGuideClass(levelIndex);
+      for (let i = 0; i < pts.length - 1; i++) {
+        g.appendChild(svgEl('line', {
+          x1: pts[i][0], y1: pts[i][1], 
+          x2: pts[i + 1][0], y2: pts[i + 1][1],
+          class: guideClass
+        }));
+      }
+      
+      // 点
+      pts.forEach((p, i) => {
+        if (isLast) {
+          g.appendChild(createStarElement(p, 10));
+          if (i === 0) {
+            const lbl = svgEl('text', { x: p[0], y: p[1], class: 'lbl', dx: '12', dy: '20' });
+            lbl.textContent = 'B(t)';
+            g.appendChild(lbl);
+          }
+        } else {
+          g.appendChild(createShapeElement(p, levelIndex, 8));
+        }
+      });
+    }
+    
+    // 曲线
+    g.appendChild(svgEl('path', { d: drawCurvePath(controlPoints, 120), class: 'curveQ', fill: 'none' }));
+  };
+
+  // ========== 事件监听器初始化 ==========
+  
+  /**
+   * 初始化双击事件监听器
+   */
+  const initEventListeners = () => {
+    // 为每个面板添加透明捕获矩形，确保双击空白区域也能响应
+    const ensurePanelCaptures = () => {
+      const svg = $('stage');
+      if (!svg) return;
+      const defs = [
+        { id: 'cap_gLinear', x: 0, y: 0, w: 427, h: 360, panel: 'gLinear', title: '一次（线性）Bézier 曲线' },
+        { id: 'cap_gQuad', x: 427, y: 0, w: 427, h: 360, panel: 'gQuad', title: '二次 Bézier 曲线' },
+        { id: 'cap_gCubicChain', x: 854, y: 0, w: 426, h: 360, panel: 'gCubicChain', title: '三段三次 Bézier 复合曲线' },
+        { id: 'cap_gCubic', x: 0, y: 360, w: 427, h: 360, panel: 'gCubic', title: '三次 Bézier 曲线' },
+        { id: 'cap_gQuartic', x: 427, y: 360, w: 427, h: 360, panel: 'gQuartic', title: '四次 Bézier 曲线' },
+        { id: 'cap_gQuintic', x: 854, y: 360, w: 426, h: 360, panel: 'gQuintic', title: '五次 Bézier 曲线' }
+      ];
+      defs.forEach(d => {
+        let r = $(d.id);
+        if (!r) {
+          r = document.createElementNS(NS, 'rect');
+          r.setAttribute('id', d.id);
+          r.setAttribute('class', 'panel-cap');
+          svg.appendChild(r);
+          r.addEventListener('dblclick', (e) => { e.preventDefault(); openZoomMode(d.panel, d.title); });
+        }
+        r.setAttribute('x', d.x);
+        r.setAttribute('y', d.y);
+        r.setAttribute('width', d.w);
+        r.setAttribute('height', d.h);
+      });
+    };
+    ensurePanelCaptures();
+
+    // 为每个面板添加双击事件
+    const panels = [
+      { id: 'gLinear', title: '一次（线性）Bézier 曲线' },
+      { id: 'gQuad', title: '二次 Bézier 曲线' },
+      { id: 'gCubic', title: '三次 Bézier 曲线' },
+      { id: 'gQuartic', title: '四次 Bézier 曲线' },
+      { id: 'gQuintic', title: '五次 Bézier 曲线' }
+    ];
+    
+    panels.forEach(panel => {
+      const element = $(panel.id);
+      if (element) {
+        element.style.cursor = 'pointer';
+        element.addEventListener('dblclick', (e) => {
+          e.preventDefault();
+          openZoomMode(panel.id, panel.title);
+        });
+      }
+    });
+  };
+
+  // ========== 初始化和事件绑定 ==========
+  
+  const slider = $('tRange');
+  slider.addEventListener('input', () => {
+    const t = parseFloat(slider.value);
+    update(t);
+    // 如果放大模式激活，同步更新
+    if (zoomOverlay && zoomOverlay.classList.contains('active')) {
+      const activePanelId = zoomOverlay.dataset.activePanelId;
+      if (activePanelId) {
+        const zoomSvg = zoomOverlay.querySelector('svg');
+        if (zoomSvg) scheduleZoomRedraw(activePanelId, t);
+      }
+    }
+  });
+  
+  // 初始化页面
+  document.addEventListener('DOMContentLoaded', () => {
+    initEventListeners();
+    update(parseFloat(slider.value));
+  });
+  
+  // 页面加载后初始化（兼容性）
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      initEventListeners();
+      update(parseFloat(slider.value));
+    });
+  } else {
+    initEventListeners();
+    update(parseFloat(slider.value));
+  }
+</script>
+</body>
+</html>
